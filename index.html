@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Image to PDF Converter</title>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo+Black:wght@400;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f1ea;
+      --paper: #fcfaf5;
+      --fg: #000000;
+      --muted: #5a5a5a;
+      --accent1: #ffde00;
+      --accent2: #a3e635;
+      --accent3: #ff5c8a;
+      --border: #000000;
+      --danger: #ff3b30;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'JetBrains Mono', 'Courier New', monospace;
+      background: var(--bg);
+      color: var(--fg);
+      margin: 0;
+      min-height: 100vh;
+    }
+
+    /* Dot-grid texture background */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: radial-gradient(circle at 20px 20px, rgba(0, 0, 0, 0.06) 1.5px, transparent 1.5px);
+      background-size: 32px 32px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Marquee ticker */
+    .marquee {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 44px;
+      line-height: 44px;
+      background: var(--fg);
+      color: var(--accent1);
+      z-index: 100;
+      overflow: hidden;
+      font-family: 'Archivo Black', sans-serif;
+      font-size: 12px;
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      border-bottom: 3px solid var(--border);
+    }
+
+    .marquee span {
+      display: inline-block;
+      padding-left: 100%;
+      white-space: nowrap;
+      animation: marquee 28s linear infinite;
+    }
+
+    @keyframes marquee {
+      0% { transform: translateX(0%); }
+      100% { transform: translateX(-100%); }
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 76px 24px 48px;
+    }
+
+    /* Layout Grid */
+    .main-layout {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 28px;
+      align-items: start;
+    }
+
+    @media (max-width: 960px) {
+      .main-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Buttons */
+    .btn {
+      font-family: 'Archivo Black', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+      padding: 14px 24px;
+      border: 3px solid var(--border);
+      background: var(--paper);
+      color: var(--fg);
+      cursor: pointer;
+      box-shadow: 4px 4px 0px var(--border);
+      transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--accent1);
+      color: var(--fg);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translate(3px, 3px);
+      box-shadow: 1px 1px 0px var(--border);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .btn-primary {
+      background: var(--accent1);
+      color: var(--fg);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: #f2d200;
+    }
+
+    /* Segmented controls */
+    .segmented-group {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .segmented-btn,
+    .margin-btn {
+      font-family: 'Archivo Black', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      padding: 10px 14px;
+      border: 3px solid var(--border);
+      background: var(--paper);
+      color: var(--fg);
+      cursor: pointer;
+      transition: all 0.1s ease;
+      flex: 1;
+      text-align: center;
+    }
+
+    .segmented-btn.active,
+    .margin-btn.active {
+      background: var(--accent1);
+      color: var(--fg);
+      box-shadow: 2px 2px 0px var(--border);
+    }
+
+    .segmented-btn:hover:not(.active),
+    .margin-btn:hover:not(.active) {
+      background: #eae6dc;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      border: 3px solid var(--border);
+      background: var(--paper);
+      box-shadow: 6px 6px 0px var(--border);
+    }
+
+    .sidebar-section {
+      border-bottom: 3px solid var(--border);
+      padding: 18px;
+    }
+
+    .sidebar-section:last-child {
+      border-bottom: none;
+    }
+
+    .sidebar-title {
+      font-family: 'Archivo Black', sans-serif;
+      font-size: 13px;
+      margin: 0 0 12px 0;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+    }
+
+    .text-input {
+      width: 100%;
+      padding: 12px 14px;
+      border: 3px solid var(--border);
+      background: #ffffff;
+      color: var(--fg);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .text-input:focus {
+      outline: none;
+      background: #fffdf0;
+    }
+
+    /* Drop zone */
+    .drop-zone {
+      border: 3px dashed var(--border);
+      background: var(--paper);
+      min-height: 150px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 24px;
+      text-align: center;
+      transition: all 0.15s ease;
+    }
+
+    .drop-zone:hover,
+    .drop-zone.dragover {
+      border-style: solid;
+      background: rgba(255, 222, 0, 0.18);
+    }
+
+    .drop-zone-icon {
+      width: 44px;
+      height: 44px;
+      margin-bottom: 10px;
+    }
+
+    .file-input {
+      display: none;
+    }
+
+    /* Workspace & Image Cards */
+    .workspace-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .workspace {
+      display: grid;
+      gap: 20px;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    }
+
+    .image-card {
+      border: 3px solid var(--border);
+      background: var(--paper);
+      box-shadow: 5px 5px 0px var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Visible High-Contrast Action Bar at Top of Card */
+    .image-card .card-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      background: var(--fg);
+      color: var(--paper);
+      border-bottom: 3px solid var(--border);
+    }
+
+    .image-card .page-badge {
+      background: var(--accent1);
+      color: var(--fg);
+      font-family: 'Archivo Black', sans-serif;
+      font-size: 11px;
+      padding: 3px 8px;
+      border: 2px solid var(--border);
+    }
+
+    .image-card .controls {
+      display: flex;
+      gap: 6px;
+    }
+
+    .image-card .control-btn {
+      width: 32px;
+      height: 32px;
+      border: 2px solid var(--border);
+      background: var(--paper);
+      color: var(--fg);
+      font-size: 15px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 2px 2px 0px rgba(255, 255, 255, 0.25);
+      transition: transform 0.1s ease, background 0.1s ease;
+    }
+
+    .image-card .control-btn:hover:not(:disabled) {
+      background: var(--accent1);
+      color: var(--fg);
+      transform: translate(-1px, -1px);
+    }
+
+    .image-card .control-btn:active:not(:disabled) {
+      transform: translate(1px, 1px);
+    }
+
+    .image-card .control-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .image-card .control-btn.delete {
+      background: var(--danger);
+      color: #ffffff;
+    }
+
+    .image-card .control-btn.delete:hover {
+      background: #d92b21;
+      color: #ffffff;
+    }
+
+    /* Live Page Preview Area */
+    .preview-stage {
+      height: 230px;
+      background: #e5e1d8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .page-sheet {
+      background: #ffffff;
+      border: 2px solid var(--border);
+      box-shadow: 3px 3px 0px rgba(0, 0, 0, 0.2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      transition: all 0.2s ease;
+      max-width: 100%;
+      max-height: 100%;
+    }
+
+    .page-sheet img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      display: block;
+      transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    /* Card Metadata Footer */
+    .image-card .info {
+      padding: 10px 12px;
+      border-top: 3px solid var(--border);
+      background: var(--paper);
+      font-size: 11px;
+      line-height: 1.5;
+    }
+
+    .image-card .filename {
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 2px;
+    }
+
+    .image-card .meta-row {
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+    }
+
+    /* Progress bar */
+    .progress-bar {
+      height: 12px;
+      background: #e0e0e0;
+      border: 3px solid var(--border);
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--accent2);
+      width: 0%;
+      transition: width 0.2s ease;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: var(--fg);
+      color: var(--paper);
+      padding: 14px 22px;
+      border: 3px solid var(--border);
+      box-shadow: 4px 4px 0px var(--accent1);
+      font-family: 'Archivo Black', sans-serif;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      transform: translateY(100px);
+      opacity: 0;
+      transition: all 0.25s ease;
+      z-index: 2000;
+    }
+
+    .toast.show {
+      transform: translateY(0);
+      opacity: 1;
+    }
+
+    .toast.error {
+      box-shadow: 4px 4px 0px var(--danger);
+    }
+  </style>
+</head>
+<body>
+  <!-- Marquee ticker -->
+  <div class="marquee">
+    <span>100% LOCAL BROWSER PROCESSING // ZERO SERVER UPLOADS // REAL-TIME PAGE PREVIEW // &amp; ROTATION // INSTANT PDF COMPILATION // BY PRABHU DEV</span>
+  </div>
+
+  <div class="container">
+    <!-- Header -->
+    <header style="margin-bottom: 28px;">
+      <h1 style="font-family: 'Archivo Black', sans-serif; font-size: clamp(26px, 4vw, 38px); font-weight: 700; margin: 0; letter-spacing: 0.08em;">
+        SIWACH IMAGE2PDF CONVERTER
+      </h1>
+      <p style="font-size: 13px; color: var(--muted); margin: 6px 0 0; text-transform: uppercase; letter-spacing: 0.15em;">
+        ALL PROCESSING HAPPENS LOCALLY IN YOUR BROWSER
+      </p>
+    </header>
+
+    <div class="main-layout">
+      <!-- Left Column: Controls Sidebar -->
+      <aside class="sidebar">
+        <div class="sidebar-section">
+          <h3 class="sidebar-title">1. PDF Filename</h3>
+          <input type="text" id="pdf-filename" class="text-input" value="document.pdf" placeholder="document.pdf">
+        </div>
+
+        <div class="sidebar-section">
+          <h3 class="sidebar-title">2. Page Size</h3>
+          <div class="segmented-group" id="size-buttons">
+            <button type="button" class="segmented-btn active" data-size="A4">A4</button>
+            <button type="button" class="segmented-btn" data-size="LETTER">LETTER</button>
+            <button type="button" class="segmented-btn" data-size="FIT">FIT IMAGE</button>
+          </div>
+        </div>
+
+        <div class="sidebar-section">
+          <h3 class="sidebar-title">3. Orientation</h3>
+          <div class="segmented-group" id="orientation-buttons">
+            <button type="button" class="segmented-btn active" data-orient="PORTRAIT">PORTRAIT</button>
+            <button type="button" class="segmented-btn" data-orient="LANDSCAPE">LANDSCAPE</button>
+            <button type="button" class="segmented-btn" data-orient="AUTO">AUTO</button>
+          </div>
+        </div>
+
+        <div class="sidebar-section">
+          <h3 class="sidebar-title">4. Page Margin</h3>
+          <div class="segmented-group" id="margin-buttons">
+            <button type="button" class="margin-btn active" data-margin="0">0MM</button>
+            <button type="button" class="margin-btn" data-margin="10">10MM</button>
+            <button type="button" class="margin-btn" data-margin="20">20MM</button>
+          </div>
+        </div>
+
+        <div class="sidebar-section">
+          <h3 class="sidebar-title">5. Image Quality</h3>
+          <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 8px;">
+            <input type="range" id="quality-slider" min="10" max="100" value="90" style="flex: 1; cursor: pointer; accent-color: #000;">
+            <span id="quality-value" style="font-family: 'Archivo Black', sans-serif; font-size: 13px; min-width: 48px; text-align: right;">90%</span>
+          </div>
+          <div id="estimated-size" style="font-size: 12px; color: var(--muted);">Estimated PDF: --</div>
+        </div>
+
+        <div class="sidebar-section" style="background: #f0ece1;">
+          <div id="progress" style="display: none;">
+            <div class="progress-bar">
+              <div class="progress-fill" id="progress-fill"></div>
+            </div>
+          </div>
+          <button type="button" id="export-btn" class="btn btn-primary" style="width: 100%;" disabled>
+            EXPORT PDF →
+          </button>
+        </div>
+      </aside>
+
+      <!-- Right Column: Drop Zone + Live Workspace -->
+      <main>
+        <div style="margin-bottom: 24px;">
+          <input type="file" id="file-input" class="file-input" multiple accept="image/jpeg,image/png,image/webp">
+          <div id="drop-zone" class="drop-zone">
+            <svg class="drop-zone-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+            <div style="font-family: 'Archivo Black', sans-serif; font-size: 14px; letter-spacing: 0.08em; margin-bottom: 6px;">
+              + CLICK TO SELECT OR DRAG &amp; DROP IMAGES
+            </div>
+            <span style="color: var(--muted); font-size: 12px;">Supports JPG, PNG, WEBP • Reorder or rotate pages below</span>
+          </div>
+        </div>
+
+        <div class="workspace-header" id="workspace-header" style="display: none;">
+          <div style="font-family: 'Archivo Black', sans-serif; font-size: 14px; letter-spacing: 0.08em;">
+            PAGES (<span id="page-count">0</span>)
+          </div>
+          <button type="button" id="clear-all-btn" class="btn" style="padding: 8px 14px; font-size: 11px;">
+            CLEAR ALL ✕
+          </button>
+        </div>
+
+        <div id="workspace" class="workspace"></div>
+      </main>
+    </div>
+  </div>
+
+  <div id="toasts"></div>
+
+  <script>
+    // ============================================
+    // STATE
+    // ============================================
+    const state = {
+      images: [], // { id, file, dataUrl, width, height, resolution, fileSize, rotation }
+      filename: 'document.pdf',
+      pageSize: 'A4',
+      orientation: 'PORTRAIT',
+      margin: 0,
+      quality: 90
+    };
+
+    // ============================================
+    // DOM ELEMENTS
+    // ============================================
+    const elements = {
+      fileInput: document.getElementById('file-input'),
+      dropZone: document.getElementById('drop-zone'),
+      workspace: document.getElementById('workspace'),
+      workspaceHeader: document.getElementById('workspace-header'),
+      pageCount: document.getElementById('page-count'),
+      clearAllBtn: document.getElementById('clear-all-btn'),
+      pdfFilename: document.getElementById('pdf-filename'),
+      sizeButtons: document.getElementById('size-buttons'),
+      orientationButtons: document.getElementById('orientation-buttons'),
+      marginButtons: document.getElementById('margin-buttons'),
+      qualitySlider: document.getElementById('quality-slider'),
+      qualityValue: document.getElementById('quality-value'),
+      estimatedSize: document.getElementById('estimated-size'),
+      exportBtn: document.getElementById('export-btn'),
+      progress: document.getElementById('progress'),
+      progressFill: document.getElementById('progress-fill'),
+      toasts: document.getElementById('toasts')
+    };
+
+    // ============================================
+    // UTILITIES
+    // ============================================
+    function showToast(message, type = 'success') {
+      const toast = document.createElement('div');
+      toast.className = `toast ${type}`;
+      toast.textContent = message;
+      elements.toasts.appendChild(toast);
+      requestAnimationFrame(() => toast.classList.add('show'));
+      setTimeout(() => {
+        toast.classList.remove('show');
+        setTimeout(() => toast.remove(), 300);
+      }, 2600);
+    }
+
+    function updateProgress(percent) {
+      elements.progressFill.style.width = `${percent}%`;
+    }
+
+    function setProgressVisible(visible) {
+      elements.progress.style.display = visible ? 'block' : 'none';
+      if (!visible) elements.progressFill.style.width = '0%';
+    }
+
+    // ============================================
+    // IMAGE LOADING & CANVAS PROCESSING
+    // ============================================
+    function readFileAsDataURL(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function loadImage(file) {
+      return readFileAsDataURL(file).then(dataUrl => {
+        return new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => {
+            resolve({
+              id: crypto.randomUUID ? crypto.randomUUID() : Date.now() + Math.random(),
+              file,
+              dataUrl,
+              width: img.naturalWidth,
+              height: img.naturalHeight,
+              resolution: `${img.naturalWidth}×${img.naturalHeight}`,
+              fileSize: file.size,
+              rotation: 0
+            });
+          };
+          img.onerror = reject;
+          img.src = dataUrl;
+        });
+      });
+    }
+
+    // Renders rotated & compressed JPEG onto canvas so PDF matches real-time edits
+    function processImageForPDF(imgObj, qualityPercent) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          const rad = (imgObj.rotation * Math.PI) / 180;
+          const isSwapped = imgObj.rotation === 90 || imgObj.rotation === 270;
+          const canvas = document.createElement('canvas');
+          canvas.width = isSwapped ? img.naturalHeight : img.naturalWidth;
+          canvas.height = isSwapped ? img.naturalWidth : img.naturalHeight;
+
+          const ctx = canvas.getContext('2d');
+          // Fill white background in case PNG has transparency
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+          ctx.translate(canvas.width / 2, canvas.height / 2);
+          ctx.rotate(rad);
+          ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+
+          const jpegQuality = Math.max(0.1, Math.min(1, qualityPercent / 100));
+          resolve({
+            dataUrl: canvas.toDataURL('image/jpeg', jpegQuality),
+            width: canvas.width,
+            height: canvas.height
+          });
+        };
+        img.onerror = reject;
+        img.src = imgObj.dataUrl;
+      });
+    }
+
+    // ============================================
+    // DROP ZONE & FILE HANDLERS
+    // ============================================
+    elements.dropZone.addEventListener('click', () => elements.fileInput.click());
+
+    elements.dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      elements.dropZone.classList.add('dragover');
+    });
+
+    elements.dropZone.addEventListener('dragleave', () => {
+      elements.dropZone.classList.remove('dragover');
+    });
+
+    elements.dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      elements.dropZone.classList.remove('dragover');
+      handleFiles(Array.from(e.dataTransfer.files));
+    });
+
+    elements.fileInput.addEventListener('change', (e) => {
+      handleFiles(Array.from(e.target.files));
+      e.target.value = ''; // Allow re-selecting same file
+    });
+
+    elements.clearAllBtn.addEventListener('click', () => {
+      state.images = [];
+      updateWorkspace();
+      updateEstimatedSize();
+      showToast('All images cleared');
+    });
+
+    function handleFiles(files) {
+      const imageFiles = files.filter(f => f.type && f.type.startsWith('image/'));
+      if (imageFiles.length === 0) {
+        showToast('Please select valid image files', 'error');
+        return;
+      }
+
+      Promise.all(imageFiles.map(loadImage))
+        .then(loaded => {
+          state.images.push(...loaded);
+          updateWorkspace();
+          updateEstimatedSize();
+          showToast(`${loaded.length} image(s) added`);
+        })
+        .catch(err => {
+          console.error(err);
+          showToast('Error loading images', 'error');
+        });
+    }
+
+    // ============================================
+    // REAL-TIME WORKSPACE & LIVE PREVIEW RENDERING
+    // ============================================
+    function getPreviewSheetStyle(img) {
+      const isSwapped = img.rotation === 90 || img.rotation === 270;
+      const effW = isSwapped ? img.height : img.width;
+      const effH = isSwapped ? img.width : img.height;
+
+      let aspectRatio = effW / effH;
+
+      if (state.pageSize !== 'FIT') {
+        const baseRatio = state.pageSize === 'LETTER' ? (8.5 / 11) : (210 / 297);
+        if (state.orientation === 'PORTRAIT') {
+          aspectRatio = baseRatio;
+        } else if (state.orientation === 'LANDSCAPE') {
+          aspectRatio = 1 / baseRatio;
+        } else {
+          // AUTO matches image orientation
+          aspectRatio = effW >= effH ? (1 / baseRatio) : baseRatio;
+        }
+      }
+
+      // Fit sheet cleanly inside the 202px tall preview stage
+      const maxH = 200;
+      const maxW = 240;
+      let sheetW = maxH * aspectRatio;
+      let sheetH = maxH;
+
+      if (sheetW > maxW) {
+        sheetW = maxW;
+        sheetH = maxW / aspectRatio;
+      }
+
+      const paddingPx = Math.round((state.margin / 20) * 16);
+      return `width: ${Math.round(sheetW)}px; height: ${Math.round(sheetH)}px; padding: ${paddingPx}px;`;
+    }
+
+    function updateWorkspace() {
+      const workspace = elements.workspace;
+      workspace.innerHTML = '';
+
+      if (state.images.length === 0) {
+        elements.workspaceHeader.style.display = 'none';
+        elements.exportBtn.disabled = true;
+        workspace.innerHTML = `
+          <div style="grid-column: 1 / -1; border: 3px solid var(--border); background: var(--paper); padding: 48px 24px; text-align: center; color: var(--muted);">
+            No images added yet. Drop images above to preview and edit pages in real time.
+          </div>
+        `;
+        return;
+      }
+
+      elements.workspaceHeader.style.display = 'flex';
+      elements.pageCount.textContent = state.images.length;
+      elements.exportBtn.disabled = false;
+
+      state.images.forEach((img, index) => {
+        const isFirst = index === 0;
+        const isLast = index === state.images.length - 1;
+        const isSwapped = img.rotation === 90 || img.rotation === 270;
+        const displayRes = isSwapped ? `${img.height}×${img.width}` : img.resolution;
+
+        const card = document.createElement('div');
+        card.className = 'image-card';
+        card.innerHTML = `
+          <div class="card-toolbar">
+            <span class="page-badge">PAGE #${index + 1}</span>
+            <div class="controls">
+              <button type="button" class="control-btn" data-action="rotate-left" title="Rotate 90° Left">↺</button>
+              <button type="button" class="control-btn" data-action="rotate-right" title="Rotate 90° Right">↻</button>
+              <button type="button" class="control-btn" data-action="move-up" title="Move Earlier" ${isFirst ? 'disabled' : ''}>▲</button>
+              <button type="button" class="control-btn" data-action="move-down" title="Move Later" ${isLast ? 'disabled' : ''}>▼</button>
+              <button type="button" class="control-btn delete" data-action="delete" title="Remove Page">✕</button>
+            </div>
+          </div>
+
+          <div class="preview-stage">
+            <div class="page-sheet" style="${getPreviewSheetStyle(img)}">
+              <img src="${img.dataUrl}" alt="${img.file.name}" style="transform: rotate(${img.rotation}deg);">
+            </div>
+          </div>
+
+          <div class="info">
+            <div class="filename" title="${img.file.name}">${img.file.name}</div>
+            <div class="meta-row">
+              <span>${displayRes} • ${img.rotation}°</span>
+              <span>${(img.fileSize / 1024).toFixed(1)} KB</span>
+            </div>
+          </div>
+        `;
+
+        // Rotate Left (-90°)
+        card.querySelector('[data-action="rotate-left"]').addEventListener('click', () => {
+          img.rotation = (img.rotation + 270) % 360;
+          updateWorkspace();
+        });
+
+        // Rotate Right (+90°)
+        card.querySelector('[data-action="rotate-right"]').addEventListener('click', () => {
+          img.rotation = (img.rotation + 90) % 360;
+          updateWorkspace();
+        });
+
+        // Move Up
+        card.querySelector('[data-action="move-up"]').addEventListener('click', () => {
+          if (index > 0) {
+            [state.images[index - 1], state.images[index]] = [state.images[index], state.images[index - 1]];
+            updateWorkspace();
+          }
+        });
+
+        // Move Down
+        card.querySelector('[data-action="move-down"]').addEventListener('click', () => {
+          if (index < state.images.length - 1) {
+            [state.images[index + 1], state.images[index]] = [state.images[index], state.images[index + 1]];
+            updateWorkspace();
+          }
+        });
+
+        // Delete
+        card.querySelector('[data-action="delete"]').addEventListener('click', () => {
+          state.images.splice(index, 1);
+          updateWorkspace();
+          updateEstimatedSize();
+          showToast('Page removed');
+        });
+
+        workspace.appendChild(card);
+      });
+    }
+
+    // ============================================
+    // REAL-TIME SIDEBAR CONTROLS
+    // ============================================
+    function updateEstimatedSize() {
+      if (state.images.length === 0) {
+        elements.estimatedSize.textContent = 'Estimated PDF: --';
+        return;
+      }
+      const totalBytes = state.images.reduce((sum, img) => sum + img.fileSize, 0);
+      const factor = 0.15 + (state.quality / 100) * 0.75;
+      const estimatedKb = (totalBytes * factor) / 1024;
+      elements.estimatedSize.textContent = estimatedKb > 1024
+        ? `Estimated PDF: ${(estimatedKb / 1024).toFixed(2)} MB`
+        : `Estimated PDF: ${Math.round(estimatedKb)} KB`;
+    }
+
+    elements.sizeButtons.querySelectorAll('.segmented-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        elements.sizeButtons.querySelectorAll('.segmented-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.pageSize = btn.dataset.size;
+        updateWorkspace(); // Live update preview aspect ratio
+      });
+    });
+
+    elements.orientationButtons.querySelectorAll('.segmented-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        elements.orientationButtons.querySelectorAll('.segmented-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.orientation = btn.dataset.orient;
+        updateWorkspace(); // Live update preview orientation
+      });
+    });
+
+    elements.marginButtons.querySelectorAll('.margin-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        elements.marginButtons.querySelectorAll('.margin-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.margin = parseInt(btn.dataset.margin, 10);
+        updateWorkspace(); // Live update preview margins
+      });
+    });
+
+    elements.qualitySlider.addEventListener('input', (e) => {
+      state.quality = parseInt(e.target.value, 10);
+      elements.qualityValue.textContent = `${state.quality}%`;
+      updateEstimatedSize();
+    });
+
+    elements.pdfFilename.addEventListener('input', (e) => {
+      state.filename = e.target.value.trim() || 'document.pdf';
+    });
+
+    // ============================================
+    // PDF GENERATION
+    // ============================================
+    function getPresetDimensions(size) {
+      if (size === 'LETTER') return { width: 612, height: 792 };
+      if (size === 'A4') return { width: 595.28, height: 841.89 };
+      return null;
+    }
+
+    async function generatePDF() {
+      if (state.images.length === 0) return;
+
+      elements.exportBtn.disabled = true;
+      setProgressVisible(true);
+      updateProgress(5);
+
+      try {
+        const { jsPDF } = window.jspdf;
+        let pdf = null;
+        const marginPts = state.margin * 2.83465;
+
+        for (let i = 0; i < state.images.length; i++) {
+          const rawImg = state.images[i];
+          const processed = await processImageForPDF(rawImg, state.quality);
+
+          let pageWidth, pageHeight, pageOrient;
+
+          if (state.pageSize === 'FIT') {
+            pageWidth = processed.width + marginPts * 2;
+            pageHeight = processed.height + marginPts * 2;
+            pageOrient = pageWidth >= pageHeight ? 'landscape' : 'portrait';
+          } else {
+            const preset = getPresetDimensions(state.pageSize);
+            if (state.orientation === 'AUTO') {
+              pageOrient = processed.width >= processed.height ? 'landscape' : 'portrait';
+            } else {
+              pageOrient = state.orientation.toLowerCase();
+            }
+
+            if (pageOrient === 'landscape') {
+              pageWidth = preset.height;
+              pageHeight = preset.width;
+            } else {
+              pageWidth = preset.width;
+              pageHeight = preset.height;
+            }
+          }
+
+          if (i === 0) {
+            pdf = new jsPDF({
+              orientation: pageOrient,
+              unit: 'pt',
+              format: [pageWidth, pageHeight]
+            });
+          } else {
+            pdf.addPage([pageWidth, pageHeight], pageOrient);
+          }
+
+          const usableW = Math.max(10, pageWidth - marginPts * 2);
+          const usableH = Math.max(10, pageHeight - marginPts * 2);
+
+          const scale = Math.min(usableW / processed.width, usableH / processed.height);
+          const drawW = processed.width * scale;
+          const drawH = processed.height * scale;
+
+          const offsetX = marginPts + (usableW - drawW) / 2;
+          const offsetY = marginPts + (usableH - drawH) / 2;
+
+          pdf.addImage(processed.dataUrl, 'JPEG', offsetX, offsetY, drawW, drawH, undefined, 'MEDIUM');
+
+          updateProgress(Math.round(((i + 1) / state.images.length) * 95));
+        }
+
+        const safeName = state.filename.replace(/\.pdf$/i, '') + '.pdf';
+        pdf.save(safeName);
+        updateProgress(100);
+        showToast(`Saved ${safeName}`);
+      } catch (err) {
+        console.error('PDF generation error:', err);
+        showToast('Failed to generate PDF', 'error');
+      } finally {
+        setTimeout(() => {
+          setProgressVisible(false);
+          elements.exportBtn.disabled = false;
+        }, 400);
+      }
+    }
+
+    elements.exportBtn.addEventListener('click', generatePDF);
+
+    // Initialize empty state
+    updateWorkspace();
+    updateEstimatedSize();
+  </script>
+</body>
+</html>
